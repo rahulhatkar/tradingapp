@@ -8,6 +8,11 @@ import '../../../domain/repositories/watchlist_repository.dart';
 part 'watchlist_event.dart';
 part 'watchlist_state.dart';
 
+/// Manages user watchlists: loading, creation, rename, deletion,
+/// and per-watchlist stock add / remove / reorder.
+///
+/// Every mutating operation optimistically emits a new [WatchlistLoaded]
+/// state before persisting, keeping the UI immediately responsive.
 class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
   final WatchlistRepository _repository;
   final _uuid = const Uuid();
@@ -22,7 +27,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     on<WatchlistStocksReordered>(_onReordered);
   }
 
-  Future<void> _onLoad(WatchlistLoadRequested event, Emitter<WatchlistState> emit) async {
+  /// Loads all persisted watchlists and emits [WatchlistLoaded].
+  Future<void> _onLoad(
+      WatchlistLoadRequested event, Emitter<WatchlistState> emit) async {
     emit(WatchlistLoading());
     try {
       final watchlists = await _repository.getWatchlists();
@@ -32,7 +39,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     }
   }
 
-  Future<void> _onCreate(WatchlistCreated event, Emitter<WatchlistState> emit) async {
+  /// Appends a new watchlist with the given name and persists.
+  Future<void> _onCreate(
+      WatchlistCreated event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final newList = Watchlist(
@@ -45,7 +54,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     await _repository.saveWatchlists(updated);
   }
 
-  Future<void> _onRename(WatchlistRenamed event, Emitter<WatchlistState> emit) async {
+  /// Renames the specified watchlist and persists.
+  Future<void> _onRename(
+      WatchlistRenamed event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final updated = current.map((w) {
@@ -55,7 +66,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     await _repository.saveWatchlists(updated);
   }
 
-  Future<void> _onDelete(WatchlistDeleted event, Emitter<WatchlistState> emit) async {
+  /// Removes the specified watchlist and persists.
+  Future<void> _onDelete(
+      WatchlistDeleted event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final updated = current.where((w) => w.id != event.watchlistId).toList();
@@ -63,7 +76,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     await _repository.saveWatchlists(updated);
   }
 
-  Future<void> _onStockAdded(WatchlistStockAdded event, Emitter<WatchlistState> emit) async {
+  /// Appends [symbol] to the specified watchlist (no-op if already present).
+  Future<void> _onStockAdded(
+      WatchlistStockAdded event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final updated = current.map((w) {
@@ -75,18 +90,23 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     await _repository.saveWatchlists(updated);
   }
 
-  Future<void> _onStockRemoved(WatchlistStockRemoved event, Emitter<WatchlistState> emit) async {
+  /// Removes [symbol] from the specified watchlist.
+  Future<void> _onStockRemoved(
+      WatchlistStockRemoved event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final updated = current.map((w) {
       if (w.id != event.watchlistId) return w;
-      return w.copyWith(symbols: w.symbols.where((s) => s != event.symbol).toList());
+      return w.copyWith(
+          symbols: w.symbols.where((s) => s != event.symbol).toList());
     }).toList();
     emit(WatchlistLoaded(watchlists: updated));
     await _repository.saveWatchlists(updated);
   }
 
-  Future<void> _onReordered(WatchlistStocksReordered event, Emitter<WatchlistState> emit) async {
+  /// Replaces the symbol order in the specified watchlist with [event.symbols].
+  Future<void> _onReordered(
+      WatchlistStocksReordered event, Emitter<WatchlistState> emit) async {
     if (state is! WatchlistLoaded) return;
     final current = (state as WatchlistLoaded).watchlists;
     final updated = current.map((w) {

@@ -10,6 +10,10 @@ import '../market/market_page.dart';
 import '../profile/profile_page.dart';
 import '../watchlist/watchlist_page.dart';
 
+/// Root scaffold that hosts all five main tabs via an [IndexedStack].
+///
+/// An [IndexedStack] preserves each tab's scroll position and bloc state
+/// when the user switches tabs — pages are built once and kept alive.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -18,8 +22,10 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  /// Index of the currently visible tab.
   int _selectedIndex = 0;
 
+  /// All five tab pages, instantiated once and kept alive by [IndexedStack].
   static const _pages = [
     HomePage(),
     MarketPage(),
@@ -38,6 +44,7 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Wallet balance bar shown above the tab bar on all screens.
           _WalletBar(),
           BottomNavigationBar(
             currentIndex: _selectedIndex,
@@ -75,6 +82,8 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
+/// Thin bar above the bottom nav bar showing the live available wallet balance
+/// and a feed-alive indicator dot.
 class _WalletBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -109,10 +118,11 @@ class _WalletBar extends StatelessWidget {
               ),
               const Spacer(),
               const Text(
-                'NSE Mock Feed',
+                'Mock Feed',
                 style: TextStyle(color: AppColors.textTertiary, fontSize: 10),
               ),
               const SizedBox(width: 6),
+              // Green dot indicating the feed is live.
               Container(
                 width: 6,
                 height: 6,

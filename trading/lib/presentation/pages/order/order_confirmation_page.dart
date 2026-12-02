@@ -6,6 +6,11 @@ import '../../../core/utils/formatting.dart';
 import '../../../domain/entities/order.dart';
 import '../../blocs/wallet/wallet_bloc.dart';
 
+/// Full-screen confirmation shown after a successful order execution.
+///
+/// Displays the executed order details (symbol, side, qty, price, total)
+/// and the updated wallet balance. The user can either return to the app
+/// root or go back to place another order.
 class OrderConfirmationPage extends StatelessWidget {
   final Order order;
 
@@ -27,7 +32,7 @@ class OrderConfirmationPage extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 32),
-            // Success icon
+            // Direction-coloured success icon.
             Container(
               width: 80,
               height: 80,
@@ -51,6 +56,7 @@ class OrderConfirmationPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            // Execution timestamp.
             Text(
               '${order.timestamp.day}/${order.timestamp.month}/${order.timestamp.year} '
               '${order.timestamp.hour.toString().padLeft(2, '0')}:'
@@ -60,9 +66,11 @@ class OrderConfirmationPage extends StatelessWidget {
                   const TextStyle(color: AppColors.textTertiary, fontSize: 13),
             ),
             const SizedBox(height: 32),
+            // Order detail card.
             _OrderDetailCard(
                 order: order, sideColor: sideColor, sideLabel: sideLabel),
             const SizedBox(height: 20),
+            // Live wallet balance after the order.
             BlocBuilder<WalletBloc, WalletState>(
               builder: (context, state) {
                 if (state is WalletLoaded) {
@@ -96,17 +104,18 @@ class OrderConfirmationPage extends StatelessWidget {
               },
             ),
             const Spacer(),
+            // Returns to the app shell, discarding the order and ticket routes.
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  // Pop back to root (the shell)
                   Navigator.of(context).popUntil((route) => route.isFirst);
                 },
                 child: const Text('Done'),
               ),
             ),
             const SizedBox(height: 8),
+            // Returns to the previous screen to place another order.
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
@@ -121,6 +130,8 @@ class OrderConfirmationPage extends StatelessWidget {
   }
 }
 
+/// Card showing the executed order's symbol, direction badge, quantity,
+/// price per share, and total value.
 class _OrderDetailCard extends StatelessWidget {
   final Order order;
   final Color sideColor;
@@ -143,6 +154,7 @@ class _OrderDetailCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          // Symbol row with direction badge.
           Row(
             children: [
               Expanded(
@@ -195,10 +207,12 @@ class _OrderDetailCard extends StatelessWidget {
   }
 }
 
+/// A labelled key-value row used inside [_OrderDetailCard].
 class _Row extends StatelessWidget {
   final String label;
   final String value;
   final TextStyle? valueStyle;
+
   const _Row({required this.label, required this.value, this.valueStyle});
 
   @override

@@ -15,6 +15,13 @@ import '../../widgets/common/empty_state.dart';
 import '../../widgets/common/price_flash_cell.dart';
 import '../order/order_page.dart';
 
+/// Watchlist screen allowing users to create and manage multiple named
+/// watchlists, each containing an ordered list of tracked stocks.
+///
+/// A [TabController] is rebuilt whenever the number of watchlists changes.
+/// Each tab renders a [_WatchlistTab] that reads live prices from [MarketBloc]
+/// and stock membership directly from [WatchlistBloc], so added / removed
+/// stocks are reflected immediately.
 class WatchlistPage extends StatefulWidget {
   const WatchlistPage({super.key});
 
@@ -25,9 +32,11 @@ class WatchlistPage extends StatefulWidget {
 class _WatchlistPageState extends State<WatchlistPage>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
+
+  /// The active tab index, preserved across controller rebuilds.
   int _selectedTabIndex = 0;
 
-  // Track last known watchlist list so we can diff it
+  /// Snapshot of the previous watchlist list used to detect length changes.
   List<Watchlist> _lastWatchlists = [];
 
   @override
@@ -36,8 +45,8 @@ class _WatchlistPageState extends State<WatchlistPage>
     super.dispose();
   }
 
-  /// Rebuild TabController whenever the number of watchlists changes.
-  /// Also called when names change so the tabs refresh.
+  /// Rebuilds [_tabController] when the number of watchlists changes.
+  /// Also called on the first build so the controller is always initialised.
   void _syncTabController(List<Watchlist> watchlists) {
     final count = watchlists.length;
     final prevCount = _lastWatchlists.length;
@@ -69,7 +78,7 @@ class _WatchlistPageState extends State<WatchlistPage>
         }
       },
       builder: (context, state) {
-        // Eagerly sync on first build too
+        // Also sync on first build so the controller is ready before TabBarView.
         if (state is WatchlistLoaded) {
           _syncTabController(state.watchlists);
         }
@@ -84,6 +93,7 @@ class _WatchlistPageState extends State<WatchlistPage>
                 tooltip: 'New Watchlist',
               ),
             ],
+            // Tab bar only shown when there is at least one watchlist.
             bottom: state is WatchlistLoaded && state.watchlists.isNotEmpty
                 ? PreferredSize(
                     preferredSize: const Size.fromHeight(48),
@@ -103,6 +113,7 @@ class _WatchlistPageState extends State<WatchlistPage>
     );
   }
 
+  /// Builds the body depending on the current [WatchlistState].
   Widget _buildBody(BuildContext context, WatchlistState state) {
     if (state is WatchlistLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -145,6 +156,7 @@ class _WatchlistPageState extends State<WatchlistPage>
 
   // ── Dialogs ────────────────────────────────────────────────────────────────
 
+  /// Shows a dialog to create a new watchlist.
   void _showCreateDialog(BuildContext context) {
     final ctrl = TextEditingController();
     showDialog(
@@ -175,6 +187,7 @@ class _WatchlistPageState extends State<WatchlistPage>
     );
   }
 
+  /// Shows a dialog to rename an existing watchlist.
   void _showRenameDialog(BuildContext context, String id, String currentName) {
     final ctrl = TextEditingController(text: currentName);
     showDialog(
@@ -205,6 +218,7 @@ class _WatchlistPageState extends State<WatchlistPage>
     );
   }
 
+  /// Shows a confirmation dialog before deleting a watchlist.
   void _confirmDelete(BuildContext context, String id) {
     showDialog(
       context: context,
@@ -228,11 +242,12 @@ class _WatchlistPageState extends State<WatchlistPage>
     );
   }
 
+  /// Opens the stock picker bottom sheet for [watchlistId].
   void _showStockPicker(BuildContext context, String watchlistId) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
-      isScrollControlled: true, // allow sheet to grow taller on small screens
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -243,6 +258,9 @@ class _WatchlistPageState extends State<WatchlistPage>
 
 // ── Tab bar ────────────────────────────────────────────────────────────────────
 
+/// Scrollable tab bar rendered in the [AppBar.bottom] slot.
+///
+/// Long-pressing a tab opens a bottom sheet with rename and delete actions.
 class _WatchlistTabBar extends StatelessWidget {
   final List<Watchlist> watchlists;
   final TabController? controller;
@@ -274,6 +292,7 @@ class _WatchlistTabBar extends StatelessWidget {
     );
   }
 
+  /// Shows a bottom sheet with rename and delete options for the given watchlist.
   void _showOptions(BuildContext context, String id, String name) {
     showModalBottomSheet(
       context: context,
@@ -285,7 +304,7 @@ class _WatchlistTabBar extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Handle bar
+            // Handle bar.
             Container(
               margin: const EdgeInsets.only(top: 8, bottom: 4),
               width: 36,
@@ -337,9 +356,13 @@ class _WatchlistTabBar extends StatelessWidget {
 }
 
 // ── Watchlist tab content ──────────────────────────────────────────────────────
-// Reads symbols DIRECTLY from WatchlistBloc so it always has the freshest list,
-// not a stale snapshot passed through the constructor.
 
+/// Content of a single watchlist tab.
+///
+/// Reads the symbol list directly from [WatchlistBloc] on each rebuild so it
+/// always reflects the latest additions or removals. Live prices come from a
+/// nested [BlocBuilder] on [MarketBloc] that rebuilds only when a price for
+/// one of the tracked symbols changes.
 class _WatchlistTab extends StatelessWidget {
   final String watchlistId;
   final VoidCallback onAddStock;
@@ -354,18 +377,18 @@ class _WatchlistTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<WatchlistBloc, WatchlistState>(
       buildWhen: (prev, curr) {
-        // Only rebuild if our watchlist's symbols or name changed
+        // Rebuild only when this watchlist's symbol list changes.
         if (prev is WatchlistLoaded && curr is WatchlistLoaded) {
           final prevWl =
               prev.watchlists.where((w) => w.id == watchlistId).firstOrNull;
           final currWl =
               curr.watchlists.where((w) => w.id == watchlistId).firstOrNull;
           if (prevWl == null || currWl == null) return true;
-          final prevSymbols = prevWl.symbols;
-          final currSymbols = currWl.symbols;
-          if (prevSymbols.length != currSymbols.length) return true;
-          for (var i = 0; i < prevSymbols.length; i++) {
-            if (prevSymbols[i] != currSymbols[i]) return true;
+          final ps = prevWl.symbols;
+          final cs = currWl.symbols;
+          if (ps.length != cs.length) return true;
+          for (var i = 0; i < ps.length; i++) {
+            if (ps[i] != cs[i]) return true;
           }
           return false;
         }
@@ -398,6 +421,7 @@ class _WatchlistTab extends StatelessWidget {
         }
 
         return BlocBuilder<MarketBloc, MarketState>(
+          // Only rebuild when a tick lands on one of this watchlist's symbols.
           buildWhen: (prev, curr) {
             if (curr is MarketLoaded && prev is MarketLoaded) {
               return curr.lastTick != null &&
@@ -416,14 +440,16 @@ class _WatchlistTab extends StatelessWidget {
                 marketState is MarketLoaded ? marketState.lastTick : null;
 
             return ReorderableListView.builder(
-              // Prevent last row (Add Stock) from being draggable
+              // Explicit drag handles so the footer row is never draggable.
               buildDefaultDragHandles: false,
               padding: EdgeInsets.zero,
               itemCount: symbols.length + 1,
               onReorderItem: (oldIndex, newIndex) {
-                // Guard: don't allow reordering the Add-Stock footer row
+                // Disallow reordering the footer row.
                 if (oldIndex >= symbols.length) return;
-                if (newIndex >= symbols.length) newIndex = symbols.length - 1;
+                if (newIndex >= symbols.length) {
+                  newIndex = symbols.length - 1;
+                }
                 if (oldIndex == newIndex) return;
 
                 final reordered = List<String>.from(symbols);
@@ -434,7 +460,7 @@ class _WatchlistTab extends StatelessWidget {
                     );
               },
               itemBuilder: (context, index) {
-                // Add Stock footer — not draggable
+                // Footer row: Add Stock button (not draggable).
                 if (index == symbols.length) {
                   return ListTile(
                     key: const ValueKey('__add__'),
@@ -472,6 +498,7 @@ class _WatchlistTab extends StatelessWidget {
     );
   }
 
+  /// Opens [OrderPage] pre-filled with [symbol] on the buy side.
   void _openOrder(BuildContext context, String symbol, double ltp) {
     final walletState = context.read<WalletBloc>().state;
     final balance = walletState is WalletLoaded ? walletState.balance : 0.0;
@@ -499,7 +526,13 @@ class _WatchlistTab extends StatelessWidget {
 
 // ── Stock row ──────────────────────────────────────────────────────────────────
 
+/// A single draggable stock row inside a watchlist tab.
+///
+/// Shows symbol, live price and change badge. Flashes on price update via
+/// [PriceFlashCell]. Provides an explicit [ReorderableDragStartListener]
+/// so only the drag handle icon initiates reordering.
 class _WatchlistStockRow extends StatelessWidget {
+  /// Position in the list, used by [ReorderableDragStartListener].
   final int index;
   final String symbol;
   final double price;
@@ -539,7 +572,7 @@ class _WatchlistStockRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                // Drag handle — explicit, so the Add-Stock row can't be dragged
+                // Drag handle — only this widget initiates dragging.
                 ReorderableDragStartListener(
                   index: index,
                   child: const Padding(
@@ -548,28 +581,18 @@ class _WatchlistStockRow extends StatelessWidget {
                         size: 20, color: AppColors.textTertiary),
                   ),
                 ),
-                // Symbol
+                // Symbol name.
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        symbol,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Text(
-                        'NSE',
-                        style: TextStyle(
-                            color: AppColors.textTertiary, fontSize: 11),
-                      ),
-                    ],
+                  child: Text(
+                    symbol,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                // Price + change
+                // Price and change badge.
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -589,7 +612,7 @@ class _WatchlistStockRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(width: 4),
-                // Remove
+                // Remove button.
                 IconButton(
                   icon: const Icon(Icons.close,
                       size: 16, color: AppColors.textTertiary),
@@ -608,9 +631,16 @@ class _WatchlistStockRow extends StatelessWidget {
 }
 
 // ── Stock picker sheet ─────────────────────────────────────────────────────────
-// Stays open so the user can add multiple stocks without reopening.
-// Reads current symbols from WatchlistBloc live, so added chips disable immediately.
 
+/// Bottom sheet for adding stocks to a watchlist.
+///
+/// Stays open so the user can toggle multiple stocks without reopening.
+/// Splits the available stocks into two sections:
+/// - **IN WATCHLIST** — already-added stocks shown as cards at the top.
+/// - **ADD MORE** — remaining stocks below with an add button.
+///
+/// The list rebuilds from [WatchlistBloc] live, so added/removed rows
+/// update instantly without dismissing the sheet.
 class _StockPickerSheet extends StatelessWidget {
   final String watchlistId;
 
@@ -632,7 +662,7 @@ class _StockPickerSheet extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Handle
+              // Drag handle.
               Center(
                 child: Container(
                   margin: const EdgeInsets.only(top: 10, bottom: 4),
@@ -644,6 +674,7 @@ class _StockPickerSheet extends StatelessWidget {
                   ),
                 ),
               ),
+              // Header row with title and Done button.
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -669,6 +700,7 @@ class _StockPickerSheet extends StatelessWidget {
               Expanded(
                 child: BlocBuilder<WatchlistBloc, WatchlistState>(
                   buildWhen: (prev, curr) {
+                    // Rebuild only when this watchlist's symbol list changes.
                     if (prev is WatchlistLoaded && curr is WatchlistLoaded) {
                       final p = prev.watchlists
                           .where((w) => w.id == watchlistId)
@@ -696,6 +728,7 @@ class _StockPickerSheet extends StatelessWidget {
                             [])
                         : <String>[];
 
+                    // Split into added / not-added groups.
                     final addedSymbols = AppConstants.stockSymbols
                         .where((s) => currentSymbols.contains(s))
                         .toList();
@@ -703,6 +736,7 @@ class _StockPickerSheet extends StatelessWidget {
                         .where((s) => !currentSymbols.contains(s))
                         .toList();
 
+                    /// Builds a small section header with label and count pill.
                     Widget sectionHeader(String label, int count) => Padding(
                           padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
                           child: Row(
@@ -741,34 +775,32 @@ class _StockPickerSheet extends StatelessWidget {
                       controller: scrollController,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                       children: [
+                        // Already-added stocks at the top.
                         if (addedSymbols.isNotEmpty) ...[
                           sectionHeader('IN WATCHLIST', addedSymbols.length),
                           ...addedSymbols.map((symbol) => _StockPickerRow(
                                 symbol: symbol,
                                 added: true,
                                 onAdd: () => context.read<WatchlistBloc>().add(
-                                      WatchlistStockAdded(watchlistId, symbol),
-                                    ),
-                                onRemove: () =>
-                                    context.read<WatchlistBloc>().add(
-                                          WatchlistStockRemoved(
-                                              watchlistId, symbol),
-                                        ),
+                                    WatchlistStockAdded(watchlistId, symbol)),
+                                onRemove: () => context
+                                    .read<WatchlistBloc>()
+                                    .add(WatchlistStockRemoved(
+                                        watchlistId, symbol)),
                               )),
                         ],
+                        // Remaining stocks below.
                         if (notAddedSymbols.isNotEmpty) ...[
                           sectionHeader('ADD MORE', notAddedSymbols.length),
                           ...notAddedSymbols.map((symbol) => _StockPickerRow(
                                 symbol: symbol,
                                 added: false,
                                 onAdd: () => context.read<WatchlistBloc>().add(
-                                      WatchlistStockAdded(watchlistId, symbol),
-                                    ),
-                                onRemove: () =>
-                                    context.read<WatchlistBloc>().add(
-                                          WatchlistStockRemoved(
-                                              watchlistId, symbol),
-                                        ),
+                                    WatchlistStockAdded(watchlistId, symbol)),
+                                onRemove: () => context
+                                    .read<WatchlistBloc>()
+                                    .add(WatchlistStockRemoved(
+                                        watchlistId, symbol)),
                               )),
                         ],
                       ],
@@ -784,8 +816,14 @@ class _StockPickerSheet extends StatelessWidget {
   }
 }
 
+/// A single row in the stock picker sheet showing live price, change %,
+/// and an add/remove toggle button.
+///
+/// Uses a card style with a green border when [added] is true.
 class _StockPickerRow extends StatelessWidget {
   final String symbol;
+
+  /// Whether this stock is currently in the watchlist.
   final bool added;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
@@ -800,6 +838,7 @@ class _StockPickerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<MarketBloc, MarketState>(
+      // Only rebuild when this symbol's price ticks.
       buildWhen: (prev, curr) {
         if (curr is MarketLoaded && prev is MarketLoaded) {
           return curr.lastTick?.symbol == symbol;
@@ -820,6 +859,7 @@ class _StockPickerRow extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.only(bottom: 6),
           decoration: BoxDecoration(
+            // Added stocks get a solid card background with a green border.
             color: added
                 ? AppColors.cardBg
                 : AppColors.surfaceVariant.withValues(alpha: 0.4),
@@ -834,6 +874,7 @@ class _StockPickerRow extends StatelessWidget {
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            // Symbol with an "Added" pill when already in the watchlist.
             title: Row(
               children: [
                 Text(
@@ -874,6 +915,7 @@ class _StockPickerRow extends StatelessWidget {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Change percentage.
                 Text(
                   '${isUp ? '+' : ''}${changePct.toStringAsFixed(2)}%',
                   style: TextStyle(
@@ -882,6 +924,7 @@ class _StockPickerRow extends StatelessWidget {
                       fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(width: 10),
+                // Add / remove toggle button.
                 added
                     ? GestureDetector(
                         onTap: onRemove,

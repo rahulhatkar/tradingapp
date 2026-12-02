@@ -9,6 +9,11 @@ import '../../../domain/repositories/market_repository.dart';
 part 'market_event.dart';
 part 'market_state.dart';
 
+/// Manages the live market feed and exposes a [MarketLoaded] state containing
+/// the latest price snapshot and the most recent [StockTick].
+///
+/// Other blocs (Holdings, Order) subscribe to this bloc's stream to react to
+/// price changes without coupling directly to the feed.
 class MarketBloc extends Bloc<MarketEvent, MarketState> {
   final MarketRepository _repository;
   StreamSubscription<StockTick>? _tickSub;
@@ -20,10 +25,11 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     on<MarketStopped>(_onStopped);
   }
 
+  /// Starts the feed, emits an initial [MarketLoaded] snapshot, and
+  /// begins forwarding ticks as [MarketTickReceived] events.
   void _onStarted(MarketStarted event, Emitter<MarketState> emit) {
     _repository.start();
 
-    // Emit initial state with snapshot prices
     final prices = Map<String, double>.from(_repository.currentPrices);
     final open = Map<String, double>.from(_repository.openPrices);
     emit(MarketLoaded(
@@ -39,6 +45,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     });
   }
 
+  /// Updates the price map with the incoming tick and re-emits [MarketLoaded].
   void _onTickReceived(MarketTickReceived event, Emitter<MarketState> emit) {
     if (state is MarketLoaded) {
       final current = state as MarketLoaded;
@@ -51,6 +58,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     }
   }
 
+  /// Passes the new interval to the feed and updates [MarketLoaded.tickIntervalMs].
   void _onTickRateChanged(
       MarketTickRateChanged event, Emitter<MarketState> emit) {
     _repository.setTickIntervalMs(event.intervalMs);
@@ -60,6 +68,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     }
   }
 
+  /// Stops the feed and cancels the tick subscription.
   void _onStopped(MarketStopped event, Emitter<MarketState> emit) {
     _repository.stop();
     _tickSub?.cancel();

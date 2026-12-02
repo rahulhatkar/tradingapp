@@ -1,8 +1,14 @@
 import 'package:equatable/equatable.dart';
 
+/// A named user-created watchlist containing an ordered list of stock symbols.
 class Watchlist extends Equatable {
+  /// Unique identifier for this watchlist (UUID v4).
   final String id;
+
+  /// Display name chosen by the user.
   final String name;
+
+  /// Ordered list of stock symbols tracked in this watchlist.
   final List<String> symbols;
 
   const Watchlist({
@@ -11,6 +17,7 @@ class Watchlist extends Equatable {
     required this.symbols,
   });
 
+  /// Returns a copy with the given fields replaced.
   Watchlist copyWith({
     String? id,
     String? name,

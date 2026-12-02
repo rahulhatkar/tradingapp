@@ -10,6 +10,13 @@ import '../../../domain/repositories/portfolio_repository.dart';
 part 'order_event.dart';
 part 'order_state.dart';
 
+/// Manages the Buy/Sell order form lifecycle and executes simulated orders.
+///
+/// Responsibilities:
+/// - Populates the form state from [OrderFormOpened].
+/// - Keeps LTP, wallet balance, and held quantity live via stream events.
+/// - Validates and executes orders on [OrderSubmitted], updating holdings,
+///   wallet balance, and order history in storage.
 class OrderBloc extends Bloc<OrderEvent, OrderState> {
   final PortfolioRepository _repository;
   final _uuid = const Uuid();
@@ -25,6 +32,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     on<OrderReset>(_onReset);
   }
 
+  /// Initialises [OrderFormState] with the pre-filled values.
   void _onOpened(OrderFormOpened event, Emitter<OrderState> emit) {
     emit(OrderFormState(
       symbol: event.symbol,
@@ -37,6 +45,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     ));
   }
 
+  /// Toggles between buy and sell, clearing any validation error.
   void _onSideChanged(OrderSideChanged event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
       final s = state as OrderFormState;
@@ -44,6 +53,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Updates the quantity text and clears any stale validation error.
   void _onQuantityChanged(
       OrderQuantityChanged event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
@@ -52,6 +62,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Applies a live LTP update from the market feed.
   void _onPriceUpdated(OrderPriceUpdated event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
       final s = state as OrderFormState;
@@ -59,6 +70,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Applies a live wallet balance update so buy validation is always current.
   void _onBalanceUpdated(OrderBalanceUpdated event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
       final s = state as OrderFormState;
@@ -66,6 +78,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Applies a live held-quantity update so sell validation is always current.
   void _onHeldQuantityUpdated(
       OrderHeldQuantityUpdated event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
@@ -74,12 +87,14 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Validates the form and, if valid, executes the order:
+  /// updates holdings, wallet balance, and order history in storage.
   Future<void> _onSubmitted(
       OrderSubmitted event, Emitter<OrderState> emit) async {
     if (state is! OrderFormState) return;
     final s = state as OrderFormState;
 
-    // Parse quantity
+    // Validate quantity — must be a whole number greater than zero.
     final qty = int.tryParse(s.quantityText.trim());
     if (qty == null || qty <= 0) {
       emit(s.copyWith(error: 'Enter a valid quantity (whole number > 0)'));
@@ -89,6 +104,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     final orderValue = preciseMultiply(qty.toDouble(), s.ltp);
 
     if (s.side == OrderSide.buy) {
+      // Validate sufficient wallet balance.
       if (orderValue > s.walletBalance) {
         emit(s.copyWith(
           error:
@@ -98,14 +114,15 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         return;
       }
     } else {
+      // Validate sufficient held quantity.
+      if (s.heldQuantity == 0) {
+        emit(s.copyWith(error: 'You do not hold any ${s.symbol} shares'));
+        return;
+      }
       if (qty > s.heldQuantity) {
         emit(s.copyWith(
           error: 'You hold only ${s.heldQuantity} shares of ${s.symbol}',
         ));
-        return;
-      }
-      if (s.heldQuantity == 0) {
-        emit(s.copyWith(error: 'You do not hold any ${s.symbol} shares'));
         return;
       }
     }
@@ -113,7 +130,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     emit(OrderProcessing());
 
     try {
-      // Load current data
+      // Re-read storage to avoid overwriting concurrent changes.
       final holdings = await _repository.getHoldings();
       final orders = await _repository.getOrders();
       var balance = await _repository.getWalletBalance();
@@ -127,11 +144,12 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         timestamp: DateTime.now(),
       );
 
-      // Update holdings
       List<Holding> updatedHoldings = List.from(holdings);
+
       if (s.side == OrderSide.buy) {
         final idx = updatedHoldings.indexWhere((h) => h.symbol == s.symbol);
         if (idx >= 0) {
+          // Update average cost using weighted average formula.
           final existing = updatedHoldings[idx];
           final newAvg =
               computeAvgCost(existing.quantity, existing.avgCost, qty, s.ltp);
@@ -140,6 +158,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
             avgCost: newAvg,
           );
         } else {
+          // First buy of this symbol — create a new holding.
           updatedHoldings.add(Holding(
             symbol: s.symbol,
             quantity: qty,
@@ -153,6 +172,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
           final existing = updatedHoldings[idx];
           final newQty = existing.quantity - qty;
           if (newQty == 0) {
+            // Full exit — remove the holding.
             updatedHoldings.removeAt(idx);
           } else {
             updatedHoldings[idx] = existing.copyWith(quantity: newQty);
@@ -161,7 +181,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         balance = preciseAdd(balance, orderValue);
       }
 
-      // Save all
+      // Persist all changes atomically (best-effort with SharedPreferences).
       await _repository.saveHoldings(updatedHoldings);
       await _repository.saveOrders([...orders, order]);
       await _repository.saveWalletBalance(balance);
@@ -176,6 +196,7 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
+  /// Resets the bloc to [OrderInitial] when the form is dismissed.
   void _onReset(OrderReset event, Emitter<OrderState> emit) {
     emit(OrderInitial());
   }

@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/theme/app_theme.dart';
 
+/// Centred placeholder shown when a list or screen has no content.
+///
+/// Renders a large icon, a title, a subtitle, and an optional call-to-action
+/// widget (e.g. a button to create the first item).
 class EmptyState extends StatelessWidget {
+  /// Icon shown at the top of the placeholder.
   final IconData icon;
+
+  /// Short headline explaining why the screen is empty.
   final String title;
+
+  /// Supporting text with a hint about what the user can do.
   final String subtitle;
+
+  /// Optional action widget displayed below the subtitle.
   final Widget? action;
 
   const EmptyState({

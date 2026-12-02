@@ -13,11 +13,30 @@ import '../../blocs/order/order_bloc.dart';
 import '../../blocs/wallet/wallet_bloc.dart';
 import 'order_confirmation_page.dart';
 
+/// Buy/Sell order ticket for a single stock.
+///
+/// Pre-filled with [symbol], [initialSide], [initialLtp], [walletBalance],
+/// and [heldQuantity]. While open, the form keeps three values live:
+/// - LTP via [MarketBloc] stream
+/// - Wallet balance via [WalletBloc] stream
+/// - Held quantity via [HoldingsBloc] stream
+///
+/// All three are forwarded to [OrderBloc] so validation always uses
+/// the most current figures.
 class OrderPage extends StatefulWidget {
+  /// Stock this ticket is for.
   final String symbol;
+
+  /// Pre-selected order direction.
   final OrderSide initialSide;
+
+  /// LTP at the moment the ticket was opened.
   final double initialLtp;
+
+  /// Wallet balance at the moment the ticket was opened.
   final double walletBalance;
+
+  /// Shares held for [symbol] at the moment the ticket was opened.
   final int heldQuantity;
 
   const OrderPage({
@@ -42,6 +61,7 @@ class _OrderPageState extends State<OrderPage> {
   @override
   void initState() {
     super.initState();
+    // Initialise the order form with pre-filled values.
     context.read<OrderBloc>().add(OrderFormOpened(
           symbol: widget.symbol,
           side: widget.initialSide,
@@ -50,7 +70,7 @@ class _OrderPageState extends State<OrderPage> {
           heldQuantity: widget.heldQuantity,
         ));
 
-    // Listen to market ticks and update the order form price
+    // Keep LTP live while the form is open.
     _marketSub = context.read<MarketBloc>().stream.listen((state) {
       if (!mounted) return;
       if (state is MarketLoaded && state.lastTick?.symbol == widget.symbol) {
@@ -58,7 +78,7 @@ class _OrderPageState extends State<OrderPage> {
       }
     });
 
-    // Keep wallet balance live on the form
+    // Keep wallet balance live so buy validation stays accurate.
     _walletSub = context.read<WalletBloc>().stream.listen((state) {
       if (!mounted) return;
       if (state is WalletLoaded) {
@@ -66,7 +86,7 @@ class _OrderPageState extends State<OrderPage> {
       }
     });
 
-    // Keep held quantity live on the form
+    // Keep held quantity live so sell validation stays accurate.
     _holdingsSub = context.read<HoldingsBloc>().stream.listen((state) {
       if (!mounted) return;
       if (state is HoldingsLoaded) {
@@ -93,7 +113,7 @@ class _OrderPageState extends State<OrderPage> {
       listenWhen: (prev, curr) => curr is OrderSuccess || curr is OrderFailure,
       listener: (context, state) {
         if (state is OrderSuccess) {
-          // Update wallet and holdings blocs
+          // Push updated wallet and holdings into their blocs.
           context.read<WalletBloc>().add(WalletUpdated(state.newBalance));
           context.read<HoldingsBloc>().add(HoldingsUpdated(
                 holdings: state.updatedHoldings,
@@ -123,6 +143,7 @@ class _OrderPageState extends State<OrderPage> {
     );
   }
 
+  /// Renders the full order form for the given [state].
   Widget _buildForm(BuildContext context, OrderFormState state) {
     final isBuy = state.side == OrderSide.buy;
 
@@ -142,7 +163,7 @@ class _OrderPageState extends State<OrderPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Stock info card
+            // Stock info card with live LTP.
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -153,22 +174,13 @@ class _OrderPageState extends State<OrderPage> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          state.symbol,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text('NSE',
-                            style: TextStyle(
-                                color: AppColors.textTertiary, fontSize: 12)),
-                      ],
+                    child: Text(
+                      state.symbol,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   Column(
@@ -196,7 +208,7 @@ class _OrderPageState extends State<OrderPage> {
 
             const SizedBox(height: 20),
 
-            // Wallet balance
+            // Available balance row.
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -213,6 +225,7 @@ class _OrderPageState extends State<OrderPage> {
               ],
             ),
 
+            // Held quantity row — only relevant when selling.
             if (state.side == OrderSide.sell) ...[
               const SizedBox(height: 6),
               Row(
@@ -234,7 +247,7 @@ class _OrderPageState extends State<OrderPage> {
 
             const SizedBox(height: 20),
 
-            // Buy / Sell toggle
+            // Buy / Sell direction toggle.
             const Text('Order Type',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
             const SizedBox(height: 8),
@@ -272,7 +285,7 @@ class _OrderPageState extends State<OrderPage> {
 
             const SizedBox(height: 20),
 
-            // Quantity input
+            // Quantity input — integers only.
             const Text('Quantity',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
             const SizedBox(height: 8),
@@ -294,7 +307,7 @@ class _OrderPageState extends State<OrderPage> {
 
             const SizedBox(height: 20),
 
-            // Order value preview
+            // Order value preview panel.
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -330,7 +343,7 @@ class _OrderPageState extends State<OrderPage> {
 
             const SizedBox(height: 32),
 
-            // Submit button
+            // Submit button — coloured by order direction.
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -357,6 +370,7 @@ class _OrderPageState extends State<OrderPage> {
   }
 }
 
+/// Animated Buy/Sell toggle button.
 class _SideButton extends StatelessWidget {
   final String label;
   final bool selected;
@@ -398,6 +412,7 @@ class _SideButton extends StatelessWidget {
   }
 }
 
+/// A labelled key-value row used inside the order value preview panel.
 class _SummaryRow extends StatelessWidget {
   final String label;
   final String value;

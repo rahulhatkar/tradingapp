@@ -1,15 +1,31 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatting.dart';
-import '../common/price_flash_cell.dart';
 import '../common/change_badge.dart';
+import '../common/price_flash_cell.dart';
 
+/// A single row in the Market screen showing one stock's live price and change.
+///
+/// The row flashes when [isUpdated] is true (i.e. this symbol was the last tick)
+/// and delegates the actual flash animation to [PriceFlashCell].
 class StockTile extends StatelessWidget {
+  /// Stock symbol displayed in the leading column.
   final String symbol;
+
+  /// Current latest traded price.
   final double price;
+
+  /// Session-open price used to compute intraday change.
   final double openPrice;
+
+  /// True when this symbol triggered the most recent market tick.
   final bool isUpdated;
+
+  /// True when the last price move was upward.
   final bool isUp;
+
+  /// Called when the user taps the tile (opens the order ticket).
   final VoidCallback? onTap;
 
   const StockTile({
@@ -41,33 +57,20 @@ class StockTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Symbol & name placeholder
+              // Symbol column
               Expanded(
                 flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      symbol,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'NSE',
-                      style: const TextStyle(
-                        color: AppColors.textTertiary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  symbol,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                  ),
                 ),
               ),
-              // LTP
+              // LTP column
               Expanded(
                 flex: 3,
                 child: Text(
@@ -82,7 +85,7 @@ class StockTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              // Change
+              // Change column
               SizedBox(
                 width: 80,
                 child: ChangeBadge(

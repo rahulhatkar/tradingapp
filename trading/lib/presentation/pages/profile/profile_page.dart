@@ -8,6 +8,8 @@ import '../../blocs/holdings/holdings_bloc.dart';
 import '../../blocs/market/market_bloc.dart';
 import '../../blocs/wallet/wallet_bloc.dart';
 
+/// Profile screen showing account summary, wallet status, feed settings,
+/// and a live price table for all 10 tracked stocks.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -39,6 +41,7 @@ class ProfilePage extends StatelessWidget {
 
 // ── Profile header ────────────────────────────────────────────────────────────
 
+/// Card showing the mock account avatar, display name, email and account type.
 class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -52,12 +55,12 @@ class _ProfileHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Avatar
+          // Gradient avatar circle.
           Container(
             width: 60,
             height: 60,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
                 colors: [AppColors.primary, AppColors.accent],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -90,14 +93,15 @@ class _ProfileHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 const Text(
-                  'trader@nse.in',
-                  style: TextStyle(
-                      color: AppColors.textSecondary, fontSize: 13),
+                  'trader@mock.in',
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 6),
+                // Account type badge.
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
@@ -123,6 +127,7 @@ class _ProfileHeader extends StatelessWidget {
 
 // ── Account stats ─────────────────────────────────────────────────────────────
 
+/// Three-card row showing holdings count, total invested, and total P&L.
 class _AccountStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -130,20 +135,17 @@ class _AccountStats extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: BlocBuilder<HoldingsBloc, HoldingsState>(
         builder: (context, holdingsState) {
-          final holdings = holdingsState is HoldingsLoaded
-              ? holdingsState.holdings
-              : [];
+          final holdings =
+              holdingsState is HoldingsLoaded ? holdingsState.holdings : [];
           final totalInvested = holdingsState is HoldingsLoaded
               ? holdingsState.totalInvested
               : 0.0;
-          final totalPnL = holdingsState is HoldingsLoaded
-              ? holdingsState.totalPnL
-              : 0.0;
+          final totalPnL =
+              holdingsState is HoldingsLoaded ? holdingsState.totalPnL : 0.0;
           final pnlPct = holdingsState is HoldingsLoaded
               ? holdingsState.totalPnLPercent
               : 0.0;
-          final pnlColor =
-              totalPnL >= 0 ? AppColors.gain : AppColors.loss;
+          final pnlColor = totalPnL >= 0 ? AppColors.gain : AppColors.loss;
 
           return Row(
             children: [
@@ -166,9 +168,7 @@ class _AccountStats extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _StatCard(
-                  icon: totalPnL >= 0
-                      ? Icons.trending_up
-                      : Icons.trending_down,
+                  icon: totalPnL >= 0 ? Icons.trending_up : Icons.trending_down,
                   label: 'P&L',
                   value: formatPnL(totalPnL),
                   sub: formatPercent(pnlPct),
@@ -185,6 +185,7 @@ class _AccountStats extends StatelessWidget {
   }
 }
 
+/// A compact card used in [_AccountStats].
 class _StatCard extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -220,8 +221,7 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
-            style: const TextStyle(
-                color: AppColors.textTertiary, fontSize: 10),
+            style: const TextStyle(color: AppColors.textTertiary, fontSize: 10),
           ),
           const SizedBox(height: 4),
           Text(
@@ -249,6 +249,7 @@ class _StatCard extends StatelessWidget {
 
 // ── Wallet section ────────────────────────────────────────────────────────────
 
+/// Wallet balance card with a linear usage bar.
 class _WalletSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -261,8 +262,8 @@ class _WalletSection extends StatelessWidget {
           const SizedBox(height: 8),
           BlocBuilder<WalletBloc, WalletState>(
             builder: (context, state) {
-              final balance =
-                  state is WalletLoaded ? state.balance : 0.0;
+              final balance = state is WalletLoaded ? state.balance : 0.0;
+              // Amount deployed = initial balance minus current balance.
               final used = AppConstants.initialWalletBalance - balance;
               final usedPct = AppConstants.initialWalletBalance > 0
                   ? (used / AppConstants.initialWalletBalance).clamp(0.0, 1.0)
@@ -295,7 +296,7 @@ class _WalletSection extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Usage bar
+                    // Usage progress bar.
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
@@ -335,6 +336,7 @@ class _WalletSection extends StatelessWidget {
 
 // ── Feed settings ─────────────────────────────────────────────────────────────
 
+/// Read-only display of the current mock feed configuration.
 class _FeedSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -395,6 +397,7 @@ class _FeedSettings extends StatelessWidget {
 
 // ── Stock info ────────────────────────────────────────────────────────────────
 
+/// Live price table for all 10 available stocks.
 class _StockInfoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -414,10 +417,8 @@ class _StockInfoSection extends StatelessWidget {
             child: BlocBuilder<MarketBloc, MarketState>(
               builder: (context, state) {
                 return Column(
-                  children: AppConstants.stockSymbols
-                      .asMap()
-                      .entries
-                      .map((entry) {
+                  children:
+                      AppConstants.stockSymbols.asMap().entries.map((entry) {
                     final i = entry.key;
                     final symbol = entry.value;
                     final price = state is MarketLoaded
@@ -427,8 +428,7 @@ class _StockInfoSection extends StatelessWidget {
                         ? state.getOpenPrice(symbol)
                         : AppConstants.initialPrices[symbol]!;
                     final change = price - open;
-                    final changePct =
-                        open != 0 ? (change / open) * 100 : 0.0;
+                    final changePct = open != 0 ? (change / open) * 100 : 0.0;
                     final isUp = price >= open;
 
                     return Column(
@@ -463,9 +463,8 @@ class _StockInfoSection extends StatelessWidget {
                                   '${isUp ? '+' : ''}${changePct.toStringAsFixed(2)}%',
                                   textAlign: TextAlign.right,
                                   style: TextStyle(
-                                    color: isUp
-                                        ? AppColors.gain
-                                        : AppColors.loss,
+                                    color:
+                                        isUp ? AppColors.gain : AppColors.loss,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -491,6 +490,7 @@ class _StockInfoSection extends StatelessWidget {
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
+/// A small all-caps section label used to separate profile screen sections.
 class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);
@@ -509,6 +509,7 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+/// A labelled icon-value row used inside the feed settings card.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;

@@ -12,6 +12,14 @@ import '../../widgets/common/change_badge.dart';
 import '../../widgets/common/price_flash_cell.dart';
 import '../order/order_page.dart';
 
+/// Home screen providing a dashboard overview of the user's portfolio
+/// and a compact live market list.
+///
+/// Contains:
+/// - A greeting header with a feed-alive indicator.
+/// - A portfolio card showing net worth, available balance, invested and P&L.
+/// - A quick-trade chip bar for one-tap access to each stock's order ticket.
+/// - A market overview list with live price flashing.
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -36,6 +44,7 @@ class HomePage extends StatelessWidget {
 
 // ── Header ────────────────────────────────────────────────────────────────────
 
+/// Top bar with a time-based greeting and a live-feed status pill.
 class _HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -49,9 +58,7 @@ class _HomeHeader extends StatelessWidget {
               Text(
                 _greeting(),
                 style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                ),
+                    color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 2),
               const Text(
@@ -65,46 +72,41 @@ class _HomeHeader extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          // Live feed indicator
-          BlocBuilder<MarketBloc, MarketState>(
-            buildWhen: (p, c) => false, // just static indicator
-            builder: (context, state) {
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
+          // Green pill indicating the mock feed is running.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceVariant,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: AppColors.gain,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: AppColors.gain,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'NSE Live',
-                      style: TextStyle(
-                          color: AppColors.gain,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ],
+                const SizedBox(width: 6),
+                const Text(
+                  'Live',
+                  style: TextStyle(
+                      color: AppColors.gain,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600),
                 ),
-              );
-            },
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  /// Returns a greeting appropriate to the current hour.
   String _greeting() {
     final hour = DateTime.now().hour;
     if (hour < 12) return 'Good morning,';
@@ -115,6 +117,7 @@ class _HomeHeader extends StatelessWidget {
 
 // ── Portfolio card ────────────────────────────────────────────────────────────
 
+/// Gradient card showing net worth and a three-column stat breakdown.
 class _PortfolioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -138,10 +141,10 @@ class _PortfolioCard extends StatelessWidget {
               final totalPnLPct = holdingsState is HoldingsLoaded
                   ? holdingsState.totalPnLPercent
                   : 0.0;
+              // Net worth = cash balance + portfolio market value.
               final netWorth = balance + totalCurrentValue;
               final pnlPositive = totalPnL >= 0;
-              final pnlColor =
-                  pnlPositive ? AppColors.gain : AppColors.loss;
+              final pnlColor = pnlPositive ? AppColors.gain : AppColors.loss;
 
               return Container(
                 width: double.infinity,
@@ -175,6 +178,7 @@ class _PortfolioCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    // Three-column stat row.
                     Row(
                       children: [
                         Expanded(
@@ -213,6 +217,7 @@ class _PortfolioCard extends StatelessWidget {
   }
 }
 
+/// A labelled stat cell used inside [_PortfolioCard].
 class _CardStat extends StatelessWidget {
   final String label;
   final String value;
@@ -234,8 +239,8 @@ class _CardStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
-                color: AppColors.textTertiary, fontSize: 10)),
+            style:
+                const TextStyle(color: AppColors.textTertiary, fontSize: 10)),
         const SizedBox(height: 4),
         Text(
           value,
@@ -259,6 +264,8 @@ class _CardStat extends StatelessWidget {
 
 // ── Quick actions ─────────────────────────────────────────────────────────────
 
+/// Horizontally scrollable chip bar for one-tap access to each stock's
+/// order ticket. Each chip shows the symbol and a direction arrow.
 class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -291,6 +298,8 @@ class _QuickActions extends StatelessWidget {
   }
 }
 
+/// A single quick-trade chip that updates its direction arrow on each tick
+/// for the matching symbol.
 class _QuickChip extends StatelessWidget {
   final String symbol;
   const _QuickChip({required this.symbol});
@@ -298,6 +307,7 @@ class _QuickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<MarketBloc, MarketState>(
+      // Only rebuild when this symbol receives a tick.
       buildWhen: (prev, curr) {
         if (curr is MarketLoaded && prev is MarketLoaded) {
           return curr.lastTick?.symbol == symbol;
@@ -305,10 +315,8 @@ class _QuickChip extends StatelessWidget {
         return true;
       },
       builder: (context, state) {
-        final price =
-            state is MarketLoaded ? state.getPrice(symbol) : 0.0;
-        final open =
-            state is MarketLoaded ? state.getOpenPrice(symbol) : 0.0;
+        final price = state is MarketLoaded ? state.getPrice(symbol) : 0.0;
+        final open = state is MarketLoaded ? state.getOpenPrice(symbol) : 0.0;
         final isUp = price >= open;
         final color = isUp ? AppColors.gain : AppColors.loss;
 
@@ -346,6 +354,7 @@ class _QuickChip extends StatelessWidget {
     );
   }
 
+  /// Opens [OrderPage] for [symbol] on the buy side.
   void _openOrder(BuildContext context, String symbol, double ltp) {
     final walletState = context.read<WalletBloc>().state;
     final balance = walletState is WalletLoaded ? walletState.balance : 0.0;
@@ -371,23 +380,27 @@ class _QuickChip extends StatelessWidget {
 
 // ── Market overview ───────────────────────────────────────────────────────────
 
+/// Compact market list showing all 10 stocks with live prices and flashing.
+///
+/// Uses [BlocConsumer] to track only the last-updated symbol for flash
+/// direction, while the full rebuild is triggered by [BlocBuilder].
 class _MarketOverviewSection extends StatefulWidget {
   @override
-  State<_MarketOverviewSection> createState() =>
-      _MarketOverviewSectionState();
+  State<_MarketOverviewSection> createState() => _MarketOverviewSectionState();
 }
 
 class _MarketOverviewSectionState extends State<_MarketOverviewSection> {
+  /// Symbol that received the most recent tick.
   String? _lastSymbol;
+
+  /// Whether the last tick on [_lastSymbol] was upward.
   bool _lastIsUp = true;
 
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<MarketBloc, MarketState>(
       listenWhen: (p, c) =>
-          c is MarketLoaded &&
-          p is MarketLoaded &&
-          c.lastTick != p.lastTick,
+          c is MarketLoaded && p is MarketLoaded && c.lastTick != p.lastTick,
       listener: (context, state) {
         if (state is MarketLoaded && state.lastTick != null) {
           setState(() {
@@ -435,11 +448,9 @@ class _MarketOverviewSectionState extends State<_MarketOverviewSection> {
                     final price = state.getPrice(symbol);
                     final open = state.getOpenPrice(symbol);
                     final change = price - open;
-                    final changePct =
-                        open != 0 ? (change / open) * 100 : 0.0;
+                    final changePct = open != 0 ? (change / open) * 100 : 0.0;
                     final isUpdated = _lastSymbol == symbol;
-                    final isUp =
-                        isUpdated ? _lastIsUp : (price >= open);
+                    final isUp = isUpdated ? _lastIsUp : (price >= open);
 
                     return PriceFlashCell(
                       key: ValueKey('home_$symbol'),
@@ -463,6 +474,7 @@ class _MarketOverviewSectionState extends State<_MarketOverviewSection> {
     );
   }
 
+  /// Opens [OrderPage] for [symbol].
   void _openOrder(BuildContext context, String symbol, double ltp) {
     final walletState = context.read<WalletBloc>().state;
     final balance = walletState is WalletLoaded ? walletState.balance : 0.0;
@@ -486,6 +498,7 @@ class _MarketOverviewSectionState extends State<_MarketOverviewSection> {
   }
 }
 
+/// A compact stock row used inside the home market overview list.
 class _HomeStockRow extends StatelessWidget {
   final String symbol;
   final double price;
@@ -511,7 +524,7 @@ class _HomeStockRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
         child: Row(
           children: [
-            // Symbol avatar
+            // Symbol avatar chip.
             Container(
               width: 36,
               height: 36,
@@ -532,26 +545,18 @@ class _HomeStockRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
+            // Symbol name.
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    symbol,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Text(
-                    'NSE',
-                    style: TextStyle(
-                        color: AppColors.textTertiary, fontSize: 10),
-                  ),
-                ],
+              child: Text(
+                symbol,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+            // Price and change badge.
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -565,9 +570,7 @@ class _HomeStockRow extends StatelessWidget {
                   ),
                 ),
                 ChangeBadge(
-                    change: change,
-                    changePercent: changePct,
-                    compact: true),
+                    change: change, changePercent: changePct, compact: true),
               ],
             ),
           ],

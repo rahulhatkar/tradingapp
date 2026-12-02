@@ -14,6 +14,11 @@ import '../../widgets/common/empty_state.dart';
 import '../../widgets/common/price_flash_cell.dart';
 import '../order/order_page.dart';
 
+/// Portfolio screen listing all currently held stocks with live P&L.
+///
+/// Subscribes to [MarketBloc] in [initState] and forwards every price tick
+/// to [HoldingsBloc] via [HoldingsUpdated], keeping P&L numbers live without
+/// rebuilding the whole list — only the rows whose prices changed are redrawn.
 class HoldingsPage extends StatefulWidget {
   const HoldingsPage({super.key});
 
@@ -22,12 +27,13 @@ class HoldingsPage extends StatefulWidget {
 }
 
 class _HoldingsPageState extends State<HoldingsPage> {
+  /// Subscription to the market bloc stream used to push price updates.
   StreamSubscription<MarketState>? _marketSub;
 
   @override
   void initState() {
     super.initState();
-    // Forward market price ticks to holdings bloc
+    // Forward every market price snapshot to the holdings bloc so P&L stays live.
     _marketSub = context.read<MarketBloc>().stream.listen((state) {
       if (!mounted) return;
       if (state is MarketLoaded) {
@@ -54,6 +60,7 @@ class _HoldingsPageState extends State<HoldingsPage> {
       appBar: AppBar(
         title: const Text('Holdings'),
         actions: [
+          // Sort button — only shown when there are holdings to sort.
           BlocBuilder<HoldingsBloc, HoldingsState>(
             builder: (context, state) {
               if (state is! HoldingsLoaded || state.holdings.isEmpty) {
@@ -86,9 +93,11 @@ class _HoldingsPageState extends State<HoldingsPage> {
 
           return CustomScrollView(
             slivers: [
+              // Portfolio summary card at the top.
               SliverToBoxAdapter(
                 child: _PortfolioSummary(state: state),
               ),
+              // Section header showing the count of held stocks.
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -115,6 +124,7 @@ class _HoldingsPageState extends State<HoldingsPage> {
                   ),
                 ),
               ),
+              // Individual holding rows.
               SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -139,6 +149,7 @@ class _HoldingsPageState extends State<HoldingsPage> {
     );
   }
 
+  /// Opens [OrderPage] pre-filled with [holding.symbol] on the sell side.
   void _openOrder(BuildContext context, Holding holding, double ltp) {
     final walletState = context.read<WalletBloc>().state;
     final balance = walletState is WalletLoaded ? walletState.balance : 0.0;
@@ -156,6 +167,7 @@ class _HoldingsPageState extends State<HoldingsPage> {
   }
 }
 
+/// Card at the top of the Holdings screen showing aggregated portfolio metrics.
 class _PortfolioSummary extends StatelessWidget {
   final HoldingsLoaded state;
   const _PortfolioSummary({required this.state});
@@ -187,6 +199,7 @@ class _PortfolioSummary extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              // Current value — most prominent number.
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,6 +220,7 @@ class _PortfolioSummary extends StatelessWidget {
                   ],
                 ),
               ),
+              // Total P&L with direction arrow.
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -237,6 +251,7 @@ class _PortfolioSummary extends StatelessWidget {
             ],
           ),
           const Divider(height: 20),
+          // Three-column breakdown: Invested / P&L / P&L %.
           Row(
             children: [
               Expanded(
@@ -267,6 +282,7 @@ class _PortfolioSummary extends StatelessWidget {
   }
 }
 
+/// A labelled value pair used inside [_PortfolioSummary].
 class _SummaryItem extends StatelessWidget {
   final String label;
   final String value;
@@ -298,6 +314,8 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
+/// A single holding row showing symbol, quantity, avg cost, LTP, current value
+/// and P&L. Flashes on price change via [PriceFlashCell].
 class _HoldingRow extends StatelessWidget {
   final Holding holding;
   final double ltp;
@@ -332,6 +350,7 @@ class _HoldingRow extends StatelessWidget {
           ),
           child: Column(
             children: [
+              // Top row: symbol + current value / LTP.
               Row(
                 children: [
                   Expanded(
@@ -383,6 +402,7 @@ class _HoldingRow extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
+              // Bottom row: P&L badge + invested amount.
               Row(
                 children: [
                   Container(
@@ -430,6 +450,7 @@ class _HoldingRow extends StatelessWidget {
   }
 }
 
+/// App bar sort menu with a checkmark on the active option.
 class _SortButton extends StatelessWidget {
   final HoldingsSortBy currentSort;
   const _SortButton({required this.currentSort});
@@ -450,6 +471,7 @@ class _SortButton extends StatelessWidget {
     );
   }
 
+  /// Builds a single sort menu item, adding a check icon on the active option.
   PopupMenuItem<HoldingsSortBy> _menuItem(
       HoldingsSortBy sort, String label, HoldingsSortBy current) {
     return PopupMenuItem(

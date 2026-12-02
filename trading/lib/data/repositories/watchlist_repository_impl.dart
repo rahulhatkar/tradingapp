@@ -5,11 +5,17 @@ import '../../domain/entities/watchlist.dart';
 import '../../domain/repositories/watchlist_repository.dart';
 import '../models/watchlist_model.dart';
 
+/// SharedPreferences-backed implementation of [WatchlistRepository].
+///
+/// Watchlists are serialised to JSON and stored under
+/// [AppConstants.prefsWatchlistsKey].
 class WatchlistRepositoryImpl implements WatchlistRepository {
   final SharedPreferences _prefs;
 
   WatchlistRepositoryImpl(this._prefs);
 
+  /// Loads and deserialises the stored watchlist JSON.
+  /// Returns an empty list if nothing has been saved yet or on parse error.
   @override
   Future<List<Watchlist>> getWatchlists() async {
     final jsonStr = _prefs.getString(AppConstants.prefsWatchlistsKey);
@@ -21,6 +27,7 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
     }
   }
 
+  /// Serialises and persists [watchlists] to SharedPreferences.
   @override
   Future<void> saveWatchlists(List<Watchlist> watchlists) async {
     final jsonStr = WatchlistModel.listToJsonString(watchlists);

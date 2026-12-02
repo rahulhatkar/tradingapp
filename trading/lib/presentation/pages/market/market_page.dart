@@ -11,6 +11,12 @@ import '../../widgets/common/empty_state.dart';
 import '../../widgets/market/stock_tile.dart';
 import '../order/order_page.dart';
 
+/// Market overview screen showing live prices for all 10 stocks.
+///
+/// A single [BlocConsumer] on [MarketBloc] is used so only the symbol whose
+/// price changed triggers a [setState] update on [_lastUpdatedSymbol], and
+/// individual [StockTile] widgets are rebuilt only when their own price prop
+/// differs (Flutter's element diffing handles this via [ValueKey]).
 class MarketPage extends StatefulWidget {
   const MarketPage({super.key});
 
@@ -19,7 +25,10 @@ class MarketPage extends StatefulWidget {
 }
 
 class _MarketPageState extends State<MarketPage> {
+  /// Symbol that received the most recent tick, used to decide flash direction.
   String? _lastUpdatedSymbol;
+
+  /// Whether the last tick on [_lastUpdatedSymbol] was upward.
   bool _lastIsUp = true;
 
   @override
@@ -28,6 +37,7 @@ class _MarketPageState extends State<MarketPage> {
       appBar: AppBar(
         title: const Text('Market'),
         actions: [
+          // Tick-rate control button shown in the app bar.
           BlocBuilder<MarketBloc, MarketState>(
             builder: (context, state) {
               if (state is MarketLoaded) {
@@ -40,6 +50,7 @@ class _MarketPageState extends State<MarketPage> {
         ],
       ),
       body: BlocConsumer<MarketBloc, MarketState>(
+        // Only listen when a new tick arrives.
         listenWhen: (prev, curr) {
           if (curr is MarketLoaded && prev is MarketLoaded) {
             return curr.lastTick != prev.lastTick;
@@ -47,6 +58,7 @@ class _MarketPageState extends State<MarketPage> {
           return false;
         },
         listener: (context, state) {
+          // Record which symbol ticked so the matching tile knows its direction.
           if (state is MarketLoaded && state.lastTick != null) {
             setState(() {
               _lastUpdatedSymbol = state.lastTick!.symbol;
@@ -68,6 +80,7 @@ class _MarketPageState extends State<MarketPage> {
 
           return Column(
             children: [
+              // Column header row.
               _MarketHeader(state: state),
               Expanded(
                 child: ListView.builder(
@@ -98,6 +111,7 @@ class _MarketPageState extends State<MarketPage> {
     );
   }
 
+  /// Navigates to [OrderPage] pre-filled with [symbol] and the current [ltp].
   void _openOrderTicket(BuildContext context, String symbol, double ltp) {
     final walletState = context.read<WalletBloc>().state;
     final balance = walletState is WalletLoaded ? walletState.balance : 0.0;
@@ -123,6 +137,7 @@ class _MarketPageState extends State<MarketPage> {
   }
 }
 
+/// Column labels above the stock list.
 class _MarketHeader extends StatelessWidget {
   final MarketLoaded state;
   const _MarketHeader({required this.state});
@@ -132,21 +147,21 @@ class _MarketHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: AppColors.surfaceVariant,
-      child: Row(
+      child: const Row(
         children: [
-          const Text('SYMBOL',
+          Text('SYMBOL',
               style: TextStyle(
                   color: AppColors.textTertiary,
                   fontSize: 11,
                   letterSpacing: 1)),
-          const Spacer(),
-          const Text('LTP',
+          Spacer(),
+          Text('LTP',
               style: TextStyle(
                   color: AppColors.textTertiary,
                   fontSize: 11,
                   letterSpacing: 1)),
-          const SizedBox(width: 60),
-          const Text('CHANGE',
+          SizedBox(width: 60),
+          Text('CHANGE',
               style: TextStyle(
                   color: AppColors.textTertiary,
                   fontSize: 11,
@@ -157,6 +172,8 @@ class _MarketHeader extends StatelessWidget {
   }
 }
 
+/// App bar button showing the current tick interval.
+/// Tapping it opens [_TickRateDialog].
 class _TickRateButton extends StatelessWidget {
   final int tickIntervalMs;
   const _TickRateButton({required this.tickIntervalMs});
@@ -197,6 +214,9 @@ class _TickRateButton extends StatelessWidget {
   }
 }
 
+/// Dialog for selecting or fine-tuning the mock feed tick interval.
+///
+/// Offers four preset buttons and a continuous slider for custom values.
 class _TickRateDialog extends StatefulWidget {
   final int currentMs;
   const _TickRateDialog({required this.currentMs});
@@ -208,6 +228,7 @@ class _TickRateDialog extends StatefulWidget {
 class _TickRateDialogState extends State<_TickRateDialog> {
   late double _sliderValue;
 
+  /// Named tick-rate presets.
   static const List<_TickOption> _options = [
     _TickOption(label: 'Slow (2s)', ms: 2000),
     _TickOption(label: 'Normal (500ms)', ms: 500),
@@ -234,6 +255,7 @@ class _TickRateDialogState extends State<_TickRateDialog> {
                 const TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 16),
+          // Preset buttons.
           ..._options.map((opt) => ListTile(
                 title: Text(opt.label),
                 dense: true,
@@ -241,11 +263,10 @@ class _TickRateDialogState extends State<_TickRateDialog> {
                     ? const Icon(Icons.check,
                         color: AppColors.primary, size: 18)
                     : null,
-                onTap: () {
-                  setState(() => _sliderValue = opt.ms.toDouble());
-                },
+                onTap: () => setState(() => _sliderValue = opt.ms.toDouble()),
               )),
           const SizedBox(height: 8),
+          // Fine-grained slider.
           Slider(
             value: _sliderValue.clamp(100, 2000),
             min: 100,
@@ -274,6 +295,7 @@ class _TickRateDialogState extends State<_TickRateDialog> {
   }
 }
 
+/// Immutable preset option used by [_TickRateDialog].
 class _TickOption {
   final String label;
   final int ms;

@@ -1,6 +1,8 @@
+/// Application-wide constants used across all layers.
 class AppConstants {
   AppConstants._();
 
+  /// The 10 simulated stock symbols available throughout the app.
   static const List<String> stockSymbols = [
     'RELIANCE',
     'TCS',
@@ -14,6 +16,7 @@ class AppConstants {
     'AXISBANK',
   ];
 
+  /// Session-open prices used to compute intraday change and change %.
   static const Map<String, double> initialPrices = {
     'RELIANCE': 2850.00,
     'TCS': 3920.00,
@@ -27,18 +30,29 @@ class AppConstants {
     'AXISBANK': 1125.00,
   };
 
-  /// Tick interval in milliseconds (default 500ms = 2 ticks/sec per stock)
+  /// Default milliseconds between mock feed tick cycles (500 ms = 2 cycles/sec).
   static const int defaultTickIntervalMs = 500;
 
-  /// Maximum price change per tick as a fraction of current price
+  /// Maximum price change per tick expressed as a fraction of current price.
   static const double maxTickChangeFraction = 0.0025;
 
-  static const double initialWalletBalance = 1000000.0; // ₹10 Lakh
+  /// Starting wallet balance on first run (₹10 lakh).
+  static const double initialWalletBalance = 1000000.0;
 
-  // SharedPreferences keys
+  // SharedPreferences storage keys.
+
+  /// Key for the serialised watchlist list.
   static const String prefsWatchlistsKey = 'watchlists_v1';
+
+  /// Key for the serialised holdings list.
   static const String prefsHoldingsKey = 'holdings_v1';
+
+  /// Key for the serialised order history list.
   static const String prefsOrdersKey = 'orders_v1';
+
+  /// Key for the wallet balance double.
   static const String prefsWalletKey = 'wallet_v1';
+
+  /// Key for the persisted tick rate integer.
   static const String prefsTickRateKey = 'tick_rate_v1';
 }
