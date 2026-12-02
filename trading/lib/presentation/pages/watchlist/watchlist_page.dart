@@ -360,7 +360,14 @@ class _WatchlistTab extends StatelessWidget {
               prev.watchlists.where((w) => w.id == watchlistId).firstOrNull;
           final currWl =
               curr.watchlists.where((w) => w.id == watchlistId).firstOrNull;
-          return prevWl?.symbols != currWl?.symbols;
+          if (prevWl == null || currWl == null) return true;
+          final prevSymbols = prevWl.symbols;
+          final currSymbols = currWl.symbols;
+          if (prevSymbols.length != currSymbols.length) return true;
+          for (var i = 0; i < prevSymbols.length; i++) {
+            if (prevSymbols[i] != currSymbols[i]) return true;
+          }
+          return false;
         }
         return true;
       },
@@ -669,7 +676,14 @@ class _StockPickerSheet extends StatelessWidget {
                       final c = curr.watchlists
                           .where((w) => w.id == watchlistId)
                           .firstOrNull;
-                      return p?.symbols != c?.symbols;
+                      if (p == null || c == null) return true;
+                      final ps = p.symbols;
+                      final cs = c.symbols;
+                      if (ps.length != cs.length) return true;
+                      for (var i = 0; i < ps.length; i++) {
+                        if (ps[i] != cs[i]) return true;
+                      }
+                      return false;
                     }
                     return true;
                   },
@@ -682,22 +696,82 @@ class _StockPickerSheet extends StatelessWidget {
                             [])
                         : <String>[];
 
+                    final addedSymbols = AppConstants.stockSymbols
+                        .where((s) => currentSymbols.contains(s))
+                        .toList();
+                    final notAddedSymbols = AppConstants.stockSymbols
+                        .where((s) => !currentSymbols.contains(s))
+                        .toList();
+
+                    Widget sectionHeader(String label, int count) => Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+                          child: Row(
+                            children: [
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceVariant,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$count',
+                                  style: const TextStyle(
+                                    color: AppColors.textTertiary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+
                     return ListView(
                       controller: scrollController,
-                      padding: const EdgeInsets.all(16),
-                      children: AppConstants.stockSymbols.map((symbol) {
-                        final added = currentSymbols.contains(symbol);
-                        return _StockPickerRow(
-                          symbol: symbol,
-                          added: added,
-                          onAdd: () => context.read<WatchlistBloc>().add(
-                                WatchlistStockAdded(watchlistId, symbol),
-                              ),
-                          onRemove: () => context.read<WatchlistBloc>().add(
-                                WatchlistStockRemoved(watchlistId, symbol),
-                              ),
-                        );
-                      }).toList(),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      children: [
+                        if (addedSymbols.isNotEmpty) ...[
+                          sectionHeader('IN WATCHLIST', addedSymbols.length),
+                          ...addedSymbols.map((symbol) => _StockPickerRow(
+                                symbol: symbol,
+                                added: true,
+                                onAdd: () => context.read<WatchlistBloc>().add(
+                                      WatchlistStockAdded(watchlistId, symbol),
+                                    ),
+                                onRemove: () =>
+                                    context.read<WatchlistBloc>().add(
+                                          WatchlistStockRemoved(
+                                              watchlistId, symbol),
+                                        ),
+                              )),
+                        ],
+                        if (notAddedSymbols.isNotEmpty) ...[
+                          sectionHeader('ADD MORE', notAddedSymbols.length),
+                          ...notAddedSymbols.map((symbol) => _StockPickerRow(
+                                symbol: symbol,
+                                added: false,
+                                onAdd: () => context.read<WatchlistBloc>().add(
+                                      WatchlistStockAdded(watchlistId, symbol),
+                                    ),
+                                onRemove: () =>
+                                    context.read<WatchlistBloc>().add(
+                                          WatchlistStockRemoved(
+                                              watchlistId, symbol),
+                                        ),
+                              )),
+                        ],
+                      ],
                     );
                   },
                 ),
@@ -744,26 +818,53 @@ class _StockPickerRow extends StatelessWidget {
         final changeColor = isUp ? AppColors.gain : AppColors.loss;
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 2),
+          margin: const EdgeInsets.only(bottom: 6),
           decoration: BoxDecoration(
             color: added
-                ? AppColors.primary.withValues(alpha: 0.06)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: added
-                ? Border.all(color: AppColors.primary.withValues(alpha: 0.3))
-                : null,
+                ? AppColors.cardBg
+                : AppColors.surfaceVariant.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: added
+                  ? AppColors.primary.withValues(alpha: 0.45)
+                  : AppColors.border,
+              width: added ? 1.0 : 0.5,
+            ),
           ),
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            title: Text(
-              symbol,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+            title: Row(
+              children: [
+                Text(
+                  symbol,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (added) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'Added',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
             subtitle: Text(
               formatPrice(price),

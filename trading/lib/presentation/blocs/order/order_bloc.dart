@@ -19,6 +19,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     on<OrderSideChanged>(_onSideChanged);
     on<OrderQuantityChanged>(_onQuantityChanged);
     on<OrderPriceUpdated>(_onPriceUpdated);
+    on<OrderBalanceUpdated>(_onBalanceUpdated);
+    on<OrderHeldQuantityUpdated>(_onHeldQuantityUpdated);
     on<OrderSubmitted>(_onSubmitted);
     on<OrderReset>(_onReset);
   }
@@ -42,7 +44,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
-  void _onQuantityChanged(OrderQuantityChanged event, Emitter<OrderState> emit) {
+  void _onQuantityChanged(
+      OrderQuantityChanged event, Emitter<OrderState> emit) {
     if (state is OrderFormState) {
       final s = state as OrderFormState;
       emit(s.copyWith(quantityText: event.text, error: null));
@@ -56,7 +59,23 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     }
   }
 
-  Future<void> _onSubmitted(OrderSubmitted event, Emitter<OrderState> emit) async {
+  void _onBalanceUpdated(OrderBalanceUpdated event, Emitter<OrderState> emit) {
+    if (state is OrderFormState) {
+      final s = state as OrderFormState;
+      emit(s.copyWith(walletBalance: event.balance));
+    }
+  }
+
+  void _onHeldQuantityUpdated(
+      OrderHeldQuantityUpdated event, Emitter<OrderState> emit) {
+    if (state is OrderFormState) {
+      final s = state as OrderFormState;
+      emit(s.copyWith(heldQuantity: event.heldQuantity));
+    }
+  }
+
+  Future<void> _onSubmitted(
+      OrderSubmitted event, Emitter<OrderState> emit) async {
     if (state is! OrderFormState) return;
     final s = state as OrderFormState;
 
@@ -72,7 +91,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     if (s.side == OrderSide.buy) {
       if (orderValue > s.walletBalance) {
         emit(s.copyWith(
-          error: 'Insufficient balance. Need ₹${orderValue.toStringAsFixed(2)}, '
+          error:
+              'Insufficient balance. Need ₹${orderValue.toStringAsFixed(2)}, '
               'have ₹${s.walletBalance.toStringAsFixed(2)}',
         ));
         return;
@@ -113,7 +133,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
         final idx = updatedHoldings.indexWhere((h) => h.symbol == s.symbol);
         if (idx >= 0) {
           final existing = updatedHoldings[idx];
-          final newAvg = computeAvgCost(existing.quantity, existing.avgCost, qty, s.ltp);
+          final newAvg =
+              computeAvgCost(existing.quantity, existing.avgCost, qty, s.ltp);
           updatedHoldings[idx] = existing.copyWith(
             quantity: existing.quantity + qty,
             avgCost: newAvg,

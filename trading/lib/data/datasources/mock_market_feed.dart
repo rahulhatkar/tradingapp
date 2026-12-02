@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/stock_tick.dart';
 import '../../domain/repositories/market_repository.dart';
 
 class MockMarketFeed implements MarketRepository {
+  final SharedPreferences _prefs;
+
   final Map<String, double> _prices = Map.from(AppConstants.initialPrices);
   final Map<String, double> _openPrices = Map.from(AppConstants.initialPrices);
   final Map<String, double> _prevPrices = Map.from(AppConstants.initialPrices);
@@ -19,7 +23,9 @@ class MockMarketFeed implements MarketRepository {
   // Per-symbol trend to create realistic momentum
   final Map<String, double> _trends = {};
 
-  MockMarketFeed() {
+  MockMarketFeed(this._prefs) {
+    _tickIntervalMs = _prefs.getInt(AppConstants.prefsTickRateKey) ??
+        AppConstants.defaultTickIntervalMs;
     for (final symbol in AppConstants.stockSymbols) {
       _trends[symbol] = 0.0;
     }
@@ -54,10 +60,22 @@ class MockMarketFeed implements MarketRepository {
   @override
   void setTickIntervalMs(int ms) {
     _tickIntervalMs = ms.clamp(100, 5000);
+    _prefs.setInt(AppConstants.prefsTickRateKey, _tickIntervalMs);
     if (_running) {
       _timer?.cancel();
       _scheduleNext();
     }
+  }
+
+  @override
+  Future<void> saveTickRate(int ms) async {
+    await _prefs.setInt(AppConstants.prefsTickRateKey, ms.clamp(100, 5000));
+  }
+
+  @override
+  Future<int> loadTickRate() async {
+    return _prefs.getInt(AppConstants.prefsTickRateKey) ??
+        AppConstants.defaultTickIntervalMs;
   }
 
   void _scheduleNext() {
@@ -69,7 +87,8 @@ class MockMarketFeed implements MarketRepository {
     if (!_running) return;
 
     // Each tick, update 1-3 random stocks
-    final symbols = List<String>.from(AppConstants.stockSymbols)..shuffle(_random);
+    final symbols = List<String>.from(AppConstants.stockSymbols)
+      ..shuffle(_random);
     final count = 1 + _random.nextInt(3);
 
     for (int i = 0; i < count && i < symbols.length; i++) {
@@ -92,7 +111,8 @@ class MockMarketFeed implements MarketRepository {
     _trends[symbol] = trend.clamp(-0.005, 0.005);
 
     // Price change = trend + random noise
-    final noise = (_random.nextDouble() - 0.5) * AppConstants.maxTickChangeFraction * 2;
+    final noise =
+        (_random.nextDouble() - 0.5) * AppConstants.maxTickChangeFraction * 2;
     final changeFraction = trend + noise;
     var newPrice = currentPrice * (1 + changeFraction);
 

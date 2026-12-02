@@ -44,6 +44,20 @@ class OrderPriceUpdated extends OrderEvent {
   List<Object?> get props => [price];
 }
 
+class OrderBalanceUpdated extends OrderEvent {
+  final double balance;
+  const OrderBalanceUpdated(this.balance);
+  @override
+  List<Object?> get props => [balance];
+}
+
+class OrderHeldQuantityUpdated extends OrderEvent {
+  final int heldQuantity;
+  const OrderHeldQuantityUpdated(this.heldQuantity);
+  @override
+  List<Object?> get props => [heldQuantity];
+}
+
 class OrderSubmitted extends OrderEvent {
   const OrderSubmitted();
 }

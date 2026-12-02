@@ -24,7 +24,7 @@ void main() async {
   ));
 
   final prefs = await SharedPreferences.getInstance();
-  final feed = MockMarketFeed();
+  final feed = MockMarketFeed(prefs);
   final portfolioRepo = PortfolioRepositoryImpl(prefs);
   final watchlistRepo = WatchlistRepositoryImpl(prefs);
 

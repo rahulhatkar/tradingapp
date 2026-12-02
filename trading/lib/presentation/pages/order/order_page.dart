@@ -36,6 +36,8 @@ class OrderPage extends StatefulWidget {
 class _OrderPageState extends State<OrderPage> {
   final _quantityController = TextEditingController();
   StreamSubscription<MarketState>? _marketSub;
+  StreamSubscription<WalletState>? _walletSub;
+  StreamSubscription<HoldingsState>? _holdingsSub;
 
   @override
   void initState() {
@@ -55,12 +57,33 @@ class _OrderPageState extends State<OrderPage> {
         context.read<OrderBloc>().add(OrderPriceUpdated(state.lastTick!.price));
       }
     });
+
+    // Keep wallet balance live on the form
+    _walletSub = context.read<WalletBloc>().stream.listen((state) {
+      if (!mounted) return;
+      if (state is WalletLoaded) {
+        context.read<OrderBloc>().add(OrderBalanceUpdated(state.balance));
+      }
+    });
+
+    // Keep held quantity live on the form
+    _holdingsSub = context.read<HoldingsBloc>().stream.listen((state) {
+      if (!mounted) return;
+      if (state is HoldingsLoaded) {
+        final qty = state.holdings
+            .where((h) => h.symbol == widget.symbol)
+            .fold(0, (_, h) => h.quantity);
+        context.read<OrderBloc>().add(OrderHeldQuantityUpdated(qty));
+      }
+    });
   }
 
   @override
   void dispose() {
     _quantityController.dispose();
     _marketSub?.cancel();
+    _walletSub?.cancel();
+    _holdingsSub?.cancel();
     super.dispose();
   }
 

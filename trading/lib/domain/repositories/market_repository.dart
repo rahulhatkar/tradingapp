@@ -20,4 +20,8 @@ abstract class MarketRepository {
   void setTickIntervalMs(int ms);
 
   int get tickIntervalMs;
+
+  /// Persist and load tick rate
+  Future<void> saveTickRate(int ms);
+  Future<int> loadTickRate();
 }
