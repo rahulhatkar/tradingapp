@@ -40,3 +40,7 @@ flutter:
   assets:
     - assets/logo/
     - assets/images/
+    
+defaults:
+  run:
+    working-directory: trading
