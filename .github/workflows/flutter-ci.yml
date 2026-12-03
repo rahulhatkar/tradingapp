@@ -15,14 +15,13 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: 3.47.5
           cache: true
-          cache-dependency-path: trading/pubspec.lock
 
       - name: Install dependencies
         run: flutter pub get
