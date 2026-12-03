@@ -14,7 +14,7 @@ import 'presentation/blocs/watchlist/watchlist_bloc.dart';
 import 'presentation/pages/shell/app_shell.dart';
 
 /// Entry point: initialises SharedPreferences and all repository/feed
-/// instances before mounting the widget tree.
+///  before mounting the widget tree.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
